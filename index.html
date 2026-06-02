@@ -1,0 +1,882 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AI Chat App - Powered by Claude</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      background: linear-gradient(135deg, #0f0c29, #302b63, #24243e);
+      color: #fff;
+      overflow: hidden;
+      height: 100vh;
+      position: relative;
+    }
+
+    /* Stars Background */
+    .stars-container {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .stars-back, .stars-mid, .stars-front {
+      position: absolute;
+      width: 100%;
+      height: 100%;
+      will-change: transform;
+      transition: transform 0.02s ease-out;
+    }
+
+    .star {
+      position: absolute;
+      background: radial-gradient(circle, #fff, transparent);
+      border-radius: 50%;
+    }
+
+    /* Shooting Stars */
+    .shooting-stars {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 1;
+    }
+
+    .shooting-star {
+      position: absolute;
+      width: 2px;
+      height: 100px;
+      background: linear-gradient(to bottom, rgba(255,255,255,0.8), transparent);
+      left: var(--sx);
+      top: var(--sy);
+      transform: rotate(var(--angle));
+      transform-origin: 0 0;
+      animation: shoot var(--duration) linear var(--delay) infinite;
+    }
+
+    @keyframes shoot {
+      0% {
+        opacity: 0;
+        transform: rotate(var(--angle)) translateY(0);
+      }
+      10% {
+        opacity: 1;
+      }
+      90% {
+        opacity: 1;
+      }
+      100% {
+        opacity: 0;
+        transform: rotate(var(--angle)) translateY(500px);
+      }
+    }
+
+    /* Cursor */
+    .cursor-dot, .cursor-ring {
+      position: fixed;
+      border: 2px solid #ff006e;
+      border-radius: 50%;
+      pointer-events: none;
+      z-index: 9999;
+      left: 0;
+      top: 0;
+      transform: translate(-50%, -50%);
+    }
+
+    .cursor-dot {
+      width: 8px;
+      height: 8px;
+      background: #ff006e;
+      border: none;
+    }
+
+    .cursor-ring {
+      width: 30px;
+      height: 30px;
+      border-color: #ff006e;
+      transition: all 0.1s ease-out;
+    }
+
+    .cursor-ring.active {
+      width: 50px;
+      height: 50px;
+      border-color: #00d4ff;
+      box-shadow: 0 0 20px rgba(0, 212, 255, 0.6);
+    }
+
+    /* Main Container */
+    .container {
+      position: relative;
+      z-index: 10;
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      max-width: 900px;
+      margin: 0 auto;
+      background: rgba(20, 20, 40, 0.8);
+      backdrop-filter: blur(10px);
+      border-left: 1px solid rgba(255, 255, 255, 0.1);
+      border-right: 1px solid rgba(255, 255, 255, 0.1);
+    }
+
+    /* Header */
+    .header {
+      padding: 20px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .header h1 {
+      font-size: 24px;
+      background: linear-gradient(135deg, #ff006e, #00d4ff);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      margin: 0;
+    }
+
+    .header-buttons {
+      display: flex;
+      gap: 10px;
+    }
+
+    button {
+      padding: 8px 16px;
+      background: linear-gradient(135deg, #ff006e, #00d4ff);
+      color: #fff;
+      border: none;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 14px;
+      transition: all 0.3s ease;
+      position: relative;
+      overflow: hidden;
+    }
+
+    button:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 8px 20px rgba(255, 0, 110, 0.4);
+    }
+
+    button:active {
+      transform: translateY(0);
+    }
+
+    #apiButton {
+      background: rgba(0, 212, 255, 0.2);
+      border: 1px solid #00d4ff;
+      color: #00d4ff;
+    }
+
+    #apiButton:hover {
+      background: rgba(0, 212, 255, 0.3);
+      box-shadow: 0 0 20px rgba(0, 212, 255, 0.4);
+    }
+
+    /* Chat Messages */
+    .chat-messages {
+      flex: 1;
+      overflow-y: auto;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 15px;
+    }
+
+    .chat-messages::-webkit-scrollbar {
+      width: 8px;
+    }
+
+    .chat-messages::-webkit-scrollbar-track {
+      background: transparent;
+    }
+
+    .chat-messages::-webkit-scrollbar-thumb {
+      background: rgba(255, 0, 110, 0.5);
+      border-radius: 4px;
+    }
+
+    .chat-messages::-webkit-scrollbar-thumb:hover {
+      background: rgba(255, 0, 110, 0.8);
+    }
+
+    .message {
+      display: flex;
+      gap: 10px;
+      animation: slideIn 0.3s ease-out;
+    }
+
+    @keyframes slideIn {
+      from {
+        opacity: 0;
+        transform: translateY(10px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    .message.user {
+      justify-content: flex-end;
+    }
+
+    .message-content {
+      max-width: 70%;
+      padding: 12px 16px;
+      border-radius: 12px;
+      word-wrap: break-word;
+      line-height: 1.5;
+    }
+
+    .message.user .message-content {
+      background: linear-gradient(135deg, #ff006e, #ff4b7f);
+      border-bottom-right-radius: 0;
+    }
+
+    .message.bot .message-content {
+      background: rgba(0, 212, 255, 0.15);
+      border: 1px solid rgba(0, 212, 255, 0.3);
+      border-bottom-left-radius: 0;
+    }
+
+    .typing-indicator {
+      display: flex;
+      gap: 4px;
+      padding: 12px 16px;
+    }
+
+    .typing-dot {
+      width: 8px;
+      height: 8px;
+      background: #00d4ff;
+      border-radius: 50%;
+      animation: typingBounce 1.4s infinite;
+    }
+
+    .typing-dot:nth-child(2) {
+      animation-delay: 0.2s;
+    }
+
+    .typing-dot:nth-child(3) {
+      animation-delay: 0.4s;
+    }
+
+    @keyframes typingBounce {
+      0%, 60%, 100% {
+        transform: translateY(0);
+      }
+      30% {
+        transform: translateY(-10px);
+      }
+    }
+
+    /* Input Area */
+    .input-area {
+      padding: 20px;
+      border-top: 1px solid rgba(255, 255, 255, 0.1);
+      display: flex;
+      gap: 10px;
+      align-items: flex-end;
+    }
+
+    .input-wrapper {
+      flex: 1;
+      position: relative;
+    }
+
+    textarea {
+      width: 100%;
+      padding: 12px 16px;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 8px;
+      color: #fff;
+      font-family: inherit;
+      font-size: 14px;
+      resize: none;
+      max-height: 120px;
+      outline: none;
+      transition: all 0.3s ease;
+    }
+
+    textarea:focus {
+      background: rgba(255, 255, 255, 0.08);
+      border-color: rgba(255, 0, 110, 0.5);
+      box-shadow: 0 0 15px rgba(255, 0, 110, 0.2);
+    }
+
+    textarea::placeholder {
+      color: rgba(255, 255, 255, 0.5);
+    }
+
+    .send-button {
+      height: 44px;
+      aspect-ratio: 1;
+      padding: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 20px;
+    }
+
+    .send-button:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    /* Quick Prompts */
+    .quick-prompts {
+      padding: 0 20px 10px;
+      display: flex;
+      gap: 10px;
+      overflow-x: auto;
+      flex-wrap: wrap;
+    }
+
+    .quick-prompt {
+      padding: 6px 12px;
+      font-size: 12px;
+      background: rgba(0, 212, 255, 0.1);
+      border: 1px solid rgba(0, 212, 255, 0.3);
+      color: #00d4ff;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .quick-prompt:hover {
+      background: rgba(0, 212, 255, 0.2);
+      box-shadow: 0 0 10px rgba(0, 212, 255, 0.3);
+    }
+
+    /* API Panel */
+    .api-panel {
+      position: fixed;
+      top: 20px;
+      right: 20px;
+      background: rgba(20, 20, 40, 0.95);
+      backdrop-filter: blur(10px);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 12px;
+      padding: 20px;
+      width: 300px;
+      z-index: 100;
+      max-height: 80vh;
+      overflow-y: auto;
+      transform: scale(0.95) translateY(-20px);
+      opacity: 0;
+      pointer-events: none;
+      transition: all 0.3s ease;
+    }
+
+    .api-panel.open {
+      transform: scale(1) translateY(0);
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .api-panel h3 {
+      margin-bottom: 15px;
+      font-size: 16px;
+    }
+
+    .api-panel input {
+      width: 100%;
+      padding: 10px;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 6px;
+      color: #fff;
+      margin-bottom: 10px;
+      outline: none;
+    }
+
+    .api-panel input:focus {
+      border-color: rgba(255, 0, 110, 0.5);
+    }
+
+    .api-panel input::placeholder {
+      color: rgba(255, 255, 255, 0.5);
+    }
+
+    .api-panel button {
+      width: 100%;
+    }
+
+    .api-panel p {
+      font-size: 12px;
+      color: rgba(255, 255, 255, 0.5);
+      margin-bottom: 10px;
+    }
+
+    .api-panel a {
+      color: #00d4ff;
+      text-decoration: none;
+    }
+
+    .api-panel a:hover {
+      text-decoration: underline;
+    }
+
+    /* Toast */
+    .toast {
+      position: fixed;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(0, 212, 255, 0.9);
+      color: #fff;
+      padding: 12px 24px;
+      border-radius: 8px;
+      z-index: 1000;
+      animation: toastSlide 0.3s ease-out;
+      box-shadow: 0 8px 20px rgba(0, 212, 255, 0.4);
+    }
+
+    @keyframes toastSlide {
+      from {
+        transform: translateX(-50%) translateY(100px);
+        opacity: 0;
+      }
+      to {
+        transform: translateX(-50%) translateY(0);
+        opacity: 1;
+      }
+    }
+
+    /* Empty State */
+    .empty-state {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      color: rgba(255, 255, 255, 0.5);
+    }
+
+    .empty-state h2 {
+      font-size: 28px;
+      margin-bottom: 10px;
+      background: linear-gradient(135deg, #ff006e, #00d4ff);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+
+    /* Responsive */
+    @media (max-width: 768px) {
+      .container {
+        max-width: 100%;
+      }
+
+      .message-content {
+        max-width: 85%;
+      }
+
+      .api-panel {
+        width: 90%;
+        left: 50%;
+        right: auto;
+        transform: scale(0.95) translateX(-50%);
+      }
+
+      .api-panel.open {
+        transform: scale(1) translateX(-50%);
+      }
+
+      .header h1 {
+        font-size: 18px;
+      }
+
+      button {
+        padding: 6px 12px;
+        font-size: 12px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <!-- Stars Background -->
+  <div class="stars-container">
+    <div class="stars-back"></div>
+    <div class="stars-mid"></div>
+    <div class="stars-front"></div>
+  </div>
+
+  <!-- Shooting Stars -->
+  <div class="shooting-stars"></div>
+
+  <!-- Custom Cursor -->
+  <div class="cursor-dot"></div>
+  <div class="cursor-ring"></div>
+
+  <!-- Main Container -->
+  <div class="container">
+    <!-- Header -->
+    <div class="header">
+      <h1>✨ AI Chat</h1>
+      <div class="header-buttons">
+        <button id="newChat">New Chat</button>
+        <button id="clearBtn">Clear</button>
+        <button id="apiButton">⚙️ API Key</button>
+      </div>
+    </div>
+
+    <!-- Chat Messages -->
+    <div class="chat-messages" id="messages">
+      <div class="empty-state">
+        <h2>Welcome to AI Chat</h2>
+        <p>Start a conversation with Claude AI</p>
+      </div>
+    </div>
+
+    <!-- Quick Prompts -->
+    <div class="quick-prompts">
+      <button class="quick-prompt" data-prompt="Write a short poem about coding">📝 Poem</button>
+      <button class="quick-prompt" data-prompt="Explain quantum computing">🔬 Quantum</button>
+      <button class="quick-prompt" data-prompt="Generate a funny joke">😂 Joke</button>
+      <button class="quick-prompt" data-prompt="Help me with JavaScript">💻 JavaScript</button>
+    </div>
+
+    <!-- Input Area -->
+    <form class="input-area" id="form">
+      <div class="input-wrapper">
+        <textarea id="input" placeholder="Ask me anything..." rows="1"></textarea>
+      </div>
+      <button class="send-button" type="submit" id="sendBtn">→</button>
+    </form>
+  </div>
+
+  <!-- API Panel -->
+  <div class="api-panel" id="apiPanel">
+    <h3>API Configuration</h3>
+    <input 
+      type="password" 
+      id="apiKeyInput" 
+      placeholder="Enter your Anthropic API key"
+    >
+    <p>
+      Get your API key from <a href="https://console.anthropic.com" target="_blank">console.anthropic.com</a>
+    </p>
+    <button id="saveApiKey">Save API Key</button>
+  </div>
+
+  <script>
+    const API_KEY_STORAGE = "anthropic_api_key";
+    const CHAT_STORAGE = "chat_history";
+
+    // DOM Elements
+    const els = {
+      form: document.getElementById("form"),
+      input: document.getElementById("input"),
+      sendBtn: document.getElementById("sendBtn"),
+      messages: document.getElementById("messages"),
+      newChat: document.getElementById("newChat"),
+      clear: document.getElementById("clearBtn"),
+      apiButton: document.getElementById("apiButton"),
+      apiPanel: document.getElementById("apiPanel"),
+      apiKeyInput: document.getElementById("apiKeyInput"),
+      saveApiKey: document.getElementById("saveApiKey"),
+      starsBack: document.querySelector(".stars-back"),
+      starsMid: document.querySelector(".stars-mid"),
+      starsFront: document.querySelector(".stars-front"),
+      shootingStars: document.querySelector(".shooting-stars"),
+      cursorDot: document.querySelector(".cursor-dot"),
+      cursorRing: document.querySelector(".cursor-ring"),
+    };
+
+    let state = {
+      isSending: false,
+      currentChatId: null,
+      chats: {},
+    };
+
+    function showToast(message) {
+      const toast = document.createElement("div");
+      toast.className = "toast";
+      toast.textContent = message;
+      document.body.appendChild(toast);
+      setTimeout(() => toast.remove(), 3000);
+    }
+
+    function resizeInput() {
+      els.input.style.height = "auto";
+      const newHeight = Math.min(els.input.scrollHeight, 120);
+      els.input.style.height = newHeight + "px";
+    }
+
+    function createChat(clearMessages = false) {
+      const chatId = Date.now().toString();
+      state.currentChatId = chatId;
+      state.chats[chatId] = [];
+      if (clearMessages) renderAll();
+      saveState();
+    }
+
+    function clearActiveChat() {
+      if (!state.currentChatId) return;
+      state.chats[state.currentChatId] = [];
+      renderAll();
+      saveState();
+      showToast("Chat cleared");
+    }
+
+    function saveState() {
+      localStorage.setItem(CHAT_STORAGE, JSON.stringify(state.chats));
+    }
+
+    function loadState() {
+      const saved = localStorage.getItem(CHAT_STORAGE);
+      if (saved) {
+        state.chats = JSON.parse(saved);
+        const chatIds = Object.keys(state.chats);
+        state.currentChatId = chatIds[chatIds.length - 1] || null;
+      }
+      if (!state.currentChatId) createChat();
+    }
+
+    function renderAll() {
+      els.messages.innerHTML = "";
+      const messages = state.chats[state.currentChatId] || [];
+
+      if (messages.length === 0) {
+        els.messages.innerHTML = `
+          <div class="empty-state">
+            <h2>Welcome to AI Chat</h2>
+            <p>Start a conversation with Claude AI</p>
+          </div>
+        `;
+        return;
+      }
+
+      messages.forEach(msg => {
+        const messageEl = document.createElement("div");
+        messageEl.className = `message ${msg.role}`;
+        messageEl.innerHTML = `<div class="message-content">${escapeHtml(msg.content)}</div>`;
+        els.messages.appendChild(messageEl);
+      });
+
+      els.messages.scrollTop = els.messages.scrollHeight;
+    }
+
+    function escapeHtml(text) {
+      const div = document.createElement("div");
+      div.textContent = text;
+      return div.innerHTML;
+    }
+
+    async function sendMessage(text) {
+      const apiKey = localStorage.getItem(API_KEY_STORAGE);
+      if (!apiKey) {
+        els.apiPanel.classList.add("open");
+        showToast("Please add your API key first");
+        return;
+      }
+
+      // Add user message
+      const messages = state.chats[state.currentChatId];
+      messages.push({ role: "user", content: text });
+      renderAll();
+
+      // Add typing indicator
+      const typingEl = document.createElement("div");
+      typingEl.className = "message bot";
+      typingEl.innerHTML = `
+        <div class="typing-indicator">
+          <div class="typing-dot"></div>
+          <div class="typing-dot"></div>
+          <div class="typing-dot"></div>
+        </div>
+      `;
+      els.messages.appendChild(typingEl);
+      els.messages.scrollTop = els.messages.scrollHeight;
+
+      state.isSending = true;
+
+      try {
+        // Call the backend API endpoint
+        const response = await fetch("/api/chat", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            messages: messages.map(m => ({
+              role: m.role,
+              content: m.content,
+            })),
+            apiKey: apiKey,
+          }),
+        });
+
+        if (!response.ok) {
+          const error = await response.json();
+          throw new Error(error.error?.message || "API Error");
+        }
+
+        const data = await response.json();
+        const botMessage = data.content[0].text;
+
+        // Remove typing indicator
+        typingEl.remove();
+
+        // Add bot response
+        messages.push({ role: "assistant", content: botMessage });
+        renderAll();
+        saveState();
+      } catch (error) {
+        typingEl.remove();
+        showToast(`Error: ${error.message}`);
+        console.error(error);
+        // Remove the user message on error
+        messages.pop();
+        renderAll();
+      }
+
+      state.isSending = false;
+      els.input.focus();
+    }
+
+    function makeStars(container, count, minSize, maxSize) {
+      const fragment = document.createDocumentFragment();
+      for (let i = 0; i < count; i++) {
+        const star = document.createElement("div");
+        star.className = "star";
+        const size = Math.random() * (maxSize - minSize) + minSize;
+        star.style.width = size + "px";
+        star.style.height = size + "px";
+        star.style.left = Math.random() * 100 + "%";
+        star.style.top = Math.random() * 100 + "%";
+        star.style.opacity = Math.random() * 0.7 + 0.3;
+        fragment.appendChild(star);
+      }
+      container.appendChild(fragment);
+    }
+
+    function makeShootingStars() {
+      const fragment = document.createDocumentFragment();
+      for (let i = 0; i < 5; i++) {
+        const star = document.createElement("div");
+        star.className = "shooting-star";
+        star.style.setProperty("--sx", `${Math.random() * 82}%`);
+        star.style.setProperty("--sy", `${Math.random() * 50}%`);
+        star.style.setProperty("--angle", `${Math.random() * 12 + 18}deg`);
+        star.style.setProperty("--duration", `${Math.random() * 4 + 5}s`);
+        star.style.setProperty("--delay", `${Math.random() * 16}s`);
+        fragment.appendChild(star);
+      }
+      els.shootingStars.appendChild(fragment);
+    }
+
+    function bindParallax() {
+      window.addEventListener("mousemove", event => {
+        const x = (event.clientX / window.innerWidth - 0.5) * 2;
+        const y = (event.clientY / window.innerHeight - 0.5) * 2;
+        els.starsBack.style.transform = `translate(${x * -8}px, ${y * -8}px)`;
+        els.starsMid.style.transform = `translate(${x * -18}px, ${y * -18}px)`;
+        els.starsFront.style.transform = `translate(${x * -34}px, ${y * -34}px)`;
+        els.cursorDot.style.left = `${event.clientX}px`;
+        els.cursorDot.style.top = `${event.clientY}px`;
+        els.cursorRing.style.left = `${event.clientX}px`;
+        els.cursorRing.style.top = `${event.clientY}px`;
+      });
+
+      document.addEventListener("mouseover", event => {
+        if (event.target.closest("button, textarea, input, .copy-button")) {
+          els.cursorRing.classList.add("active");
+        }
+      });
+
+      document.addEventListener("mouseout", event => {
+        if (event.target.closest("button, textarea, input, .copy-button")) {
+          els.cursorRing.classList.remove("active");
+        }
+      });
+    }
+
+    // Event Listeners
+    els.form.addEventListener("submit", event => {
+      event.preventDefault();
+      const text = els.input.value.trim();
+      if (!text || state.isSending) return;
+      if (!localStorage.getItem(API_KEY_STORAGE)) {
+        els.apiPanel.classList.add("open");
+        showToast("Add your Anthropic API key");
+        return;
+      }
+      els.input.value = "";
+      resizeInput();
+      sendMessage(text);
+    });
+
+    els.input.addEventListener("input", resizeInput);
+    els.input.addEventListener("keydown", event => {
+      if (event.key === "Enter" && !event.shiftKey) {
+        event.preventDefault();
+        els.form.requestSubmit();
+      }
+      if (event.key === "Escape") {
+        els.input.value = "";
+        resizeInput();
+      }
+    });
+
+    document.querySelectorAll(".quick-prompt").forEach(button => {
+      button.addEventListener("click", () => {
+        els.input.value = button.dataset.prompt;
+        resizeInput();
+        els.form.requestSubmit();
+      });
+    });
+
+    els.newChat.addEventListener("click", () => createChat(true));
+    els.clear.addEventListener("click", clearActiveChat);
+    els.apiButton.addEventListener("click", () => els.apiPanel.classList.toggle("open"));
+    els.saveApiKey.addEventListener("click", () => {
+      const value = els.apiKeyInput.value.trim();
+      if (value) {
+        localStorage.setItem(API_KEY_STORAGE, value);
+        showToast("API key saved");
+      } else {
+        localStorage.removeItem(API_KEY_STORAGE);
+        showToast("API key cleared");
+      }
+      els.apiPanel.classList.remove("open");
+    });
+
+    document.addEventListener("click", event => {
+      if (!event.target.closest(".api-panel, #apiButton")) {
+        els.apiPanel.classList.remove("open");
+      }
+    });
+
+    // Initialize
+    makeStars(els.starsBack, 170, 0.8, 1.8);
+    makeStars(els.starsMid, 150, 1.0, 2.4);
+    makeStars(els.starsFront, 90, 1.3, 3.2);
+    makeShootingStars();
+    bindParallax();
+    loadState();
+    renderAll();
+    resizeInput();
+  </script>
+</body>
+</html>
